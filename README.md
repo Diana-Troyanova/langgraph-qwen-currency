@@ -77,7 +77,6 @@ $env:OPENAI_API_KEY="sk-..."; uv run python main.py
 | `pyproject.toml` | зависимости |
 | `uv.lock` | зафиксированные версии — `uv sync` соберёт то же окружение |
 | `.env.example` | шаблон переменных окружения |
-| `ai-agents-react-langgraph.html` | слайды доклада (открыть в браузере) |
 
 ## Как добавить свой инструмент
 
