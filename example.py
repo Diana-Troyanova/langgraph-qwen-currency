@@ -47,13 +47,18 @@ def multiply(a: float, b: float) -> float:
     """Умножает 2 числа. Используй для арифметики."""
     return a * b
 
+@tool
+def get_curency() -> float:
+    """Возвращает актуальный курс доллара на сегодня"""
+    return 73
+
 llm = ChatOpenAI(
     model="GigaChat/GigaChat-4-708B-A41",
     base_url=os.getenv("OPENAI_BASE_URL"),
     temperature=0,
 )
 
-graph = create_agent(llm, [add, multiply], system_prompt=SYSTEM)
+graph = create_agent(llm, [add, multiply, get_curency], system_prompt=SYSTEM)
 
 
 def main() -> None:
