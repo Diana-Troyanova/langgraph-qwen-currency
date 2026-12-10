@@ -4,7 +4,7 @@ import unittest
 from unittest.mock import patch
 from urllib.error import URLError
 
-from rates import fetch_rate, parse_rate
+from rates import fetch_rate, parse_rate, convert_currency, fetch_history
 
 # Учебные числа для проверки логики, а не настоящий курс.
 XML = b'''<ValCurs Date="09.12.2026">
@@ -46,6 +46,17 @@ class RateTests(unittest.TestCase):
         with patch("rates.urlopen", side_effect=URLError("offline")):
             with self.assertRaisesRegex(ValueError, "Не удалось получить"):
                 fetch_rate("USD")
+
+    def test_decimal_conversion(self):
+        with patch("rates.fetch_rate", return_value={"currency": "USD", "rate_rub": 83.7995, "date": "09.12.2026", "source": "https://www.cbr.ru"}):
+            self.assertEqual(convert_currency(100, "USD")["total_rub"], "8379.95")
+
+    def test_invalid_amount_and_period(self):
+        for amount in (-1, float("nan"), float("inf")):
+            with self.assertRaises(ValueError):
+                convert_currency(amount, "USD")
+        with self.assertRaises(ValueError):
+            fetch_history("USD", 100)
 
 
 if __name__ == "__main__":
