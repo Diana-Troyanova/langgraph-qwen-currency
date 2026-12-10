@@ -5,3 +5,7 @@ __pycache__/
 .env.*
 !.env.example
 .DS_Store
+.tools/
+frontend/node_modules/
+frontend/dist/
+*.log
