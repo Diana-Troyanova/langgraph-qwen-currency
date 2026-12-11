@@ -62,10 +62,31 @@ def collect_results(results):
     return allowed, missing
 
 
+def nutrition_markdown(recipe, detailed=False):
+    nutrition = recipe.get("nutrition", {})
+    if not nutrition.get("complete"):
+        return "КБЖУ не рассчитано: нет справочных данных для части ингредиентов."
+
+    def line(values):
+        return (f"≈ {values['kcal']:g} ккал · Б {values['protein_g']:g} г · "
+                f"Ж {values['fat_g']:g} г · У {values['carbs_g']:g} г").replace(".", ",")
+
+    text = "**На порцию:** " + line(nutrition["per_serving"])
+    if detailed:
+        text += "\n\n**На всё блюдо:** " + line(nutrition["total"])
+        text += "\n\n*КБЖУ — оценка по среднему составу продуктов и весу штучных ингредиентов. Масло учтено полностью.*"
+        assumptions = nutrition.get("assumptions", [])
+        if assumptions:
+            text += "\n\nПринятый вес: " + "; ".join(assumptions) + "."
+        if nutrition.get("profiles"):
+            text += "\n\nДля расчёта: " + "; ".join(nutrition["profiles"]) + "."
+    return text
+
+
 def recipe_markdown(recipe):
     ingredients = "\n".join(f"- {name}: {qty:g} {unit}" for name, qty, unit in recipe["ingredients"])
     steps = "\n".join(f"{i}. {step}" for i, step in enumerate(recipe["steps"], 1))
-    return f"## {recipe['name']}\n\n~{recipe['minutes']} мин · {recipe['servings']} порц. · id: `{recipe['id']}`\n\n{ingredients}\n\n### Приготовление\n\n{steps}"
+    return f"## {recipe['name']}\n\n~{recipe['minutes']} мин · {recipe['servings']} порц.\n\n{nutrition_markdown(recipe, detailed=True)}\n\n### Ингредиенты\n\n{ingredients}\n\n### Приготовление\n\n{steps}"
 
 
 def build_surface(plan, allowed, missing):
@@ -75,6 +96,8 @@ def build_surface(plan, allowed, missing):
     for i, rid in enumerate(ids):
         r = allowed[rid]
         body = recipe_markdown(r) if plan.view == "recipe" else f"### {r['name']}\n\n~{r['minutes']} мин · {r['servings']} порц.\n\nПродукты: {', '.join(v[0] for v in r['ingredients'])}."
+        if plan.view != "recipe":
+            body += "\n\n" + nutrition_markdown(r) + "\n\n*КБЖУ ориентировочное.*"
         if missing.get(rid):
             body += "\n\n**Не хватает:** " + ", ".join(missing[rid])
         button = Button(id=f"recipe_{i}_open", child=Text(text="Открыть рецепт" if plan.view != "recipe" else "На 4 порции"), action=Action(event=ActionEvent(name="chat_message", context={"message": f"Покажи рецепт {rid}" if plan.view != "recipe" else f"Пересчитай рецепт {rid} на 4 порции"})))
@@ -95,13 +118,15 @@ def build_surface(plan, allowed, missing):
 def present(results, text="", output_format="auto"):
     reply, plan = extract_plan(text)
     allowed, missing = collect_results(results)
+    if allowed and plan is None:
+        plan = UiPlan(view="cards", recipe_ids=list(allowed)[:3])
     if results and not allowed:
         errors = [row["error"] for result in results for row in (result["data"] if isinstance(result["data"], list) else [result["data"]]) if isinstance(row, dict) and "error" in row]
         reply = " ".join(errors) or "Подходящих рецептов в каталоге не найдено. Попробуйте другие продукты или увеличьте время."
         plan = None
     summary = []
     for rid, r in allowed.items():
-        line = f"- **{r['name']}** (~{r['minutes']} мин; id: `{rid}`)"
+        line = f"- **{r['name']}** (~{r['minutes']} мин)\n\n{nutrition_markdown(r)}"
         if missing.get(rid):
             line += ". Не хватает: " + ", ".join(missing[rid])
         summary.append(line)

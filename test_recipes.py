@@ -8,12 +8,66 @@ from a2ui.utils import validate_payload
 from recipes import catalog, search_recipes, get_recipe, scale_recipe
 from presentation import BASIC_CATALOG, present
 from server import app, lock
-from agent import answer_events
-from langchain_core.messages import AIMessage
+from agent import answer_events, direct_action
+from langchain_core.messages import AIMessage, ToolMessage
+from nutrition import calculate_nutrition
 from types import SimpleNamespace
 
 
 class RecipeTests(unittest.TestCase):
+    def test_quick_dinner_does_not_invent_food_constraints(self):
+        with patch("agent.build_graph", side_effect=AssertionError("LLM is not needed")):
+            events = list(answer_events("Предложи ужин за 20 минут", []))
+        self.assertEqual(events[0]["data"]["args"], {"query": "ужин", "max_minutes": 20})
+        self.assertEqual(events[-1]["data"]["format"], "a2ui")
+        self.assertNotIn("не найдено", events[-1]["data"]["markdown"])
+        self.assertIsNone(direct_action("Предложи ужин за 20 минут без яиц"))
+
+    def test_ingredient_in_query_is_not_a_title_filter(self):
+        results = search_recipes.invoke({"query": "яиц"})
+        self.assertTrue(results)
+        self.assertTrue(all("яйца" in [i[0] for i in catalog()[r["id"]]["ingredients"]] for r in results))
+
+    def test_empty_tool_list_is_not_a_parameter_error(self):
+        graph = SimpleNamespace(stream=lambda *a, **kw: iter([
+            {"tools": {"messages": [ToolMessage(content=[], name="search_recipes", tool_call_id="empty")]}}
+        ]))
+        with patch("agent.build_graph", return_value=graph):
+            result = list(answer_events("Что приготовить?", []))[-1]["data"]
+        self.assertIn("не найдено", result["markdown"])
+        self.assertNotIn("обработать параметры", result["markdown"])
+
+    def test_dinner_search_without_ingredients(self):
+        results = search_recipes.invoke({"query": "ужин", "max_minutes": 20})
+        self.assertTrue(results)
+        self.assertTrue(all(r["minutes"] <= 20 and "ужин" in catalog()[r["id"]]["meals"] for r in results))
+        self.assertTrue(all(r["missing"] == [] for r in results))
+
+    def test_all_recipes_have_nutrition(self):
+        self.assertTrue(all(r["nutrition"]["complete"] for r in catalog().values()))
+
+    def test_nutrition_known_recipe_and_scaling(self):
+        initial = catalog()["scrambled-eggs"]["nutrition"]
+        self.assertEqual(initial["total"]["kcal"], 394)
+        self.assertEqual(initial["per_serving"]["kcal"], 197)
+        self.assertEqual(initial["total"]["protein_g"], 25.3)
+        scaled = scale_recipe.invoke({"recipe_id": "scrambled-eggs", "servings": 4})["nutrition"]
+        self.assertAlmostEqual(scaled["total"]["kcal"], initial["total"]["kcal"] * 2, delta=1)
+        self.assertEqual(scaled["per_serving"], initial["per_serving"])
+
+    def test_unknown_nutrition_is_not_reported_as_zero(self):
+        result = calculate_nutrition({"servings": 1, "ingredients": [["неизвестный продукт", 100, "г"]]})
+        self.assertFalse(result["complete"])
+        self.assertNotIn("total", result)
+
+    def test_recipe_without_model_ui_plan_still_has_cards_and_nutrition(self):
+        recipe = get_recipe.invoke({"recipe_id": "scrambled-eggs"})
+        response = present([{"tool": "get_recipe", "data": recipe}], "Вот рецепт.")
+        self.assertEqual(response["format"], "a2ui")
+        self.assertIn("На порцию", json.dumps(response["a2ui"], ensure_ascii=False))
+        detailed = self.answer(view="recipe")
+        self.assertIn("На всё блюдо", detailed["markdown"])
+
     def test_incomplete_model_response_is_not_displayed(self):
         graph = SimpleNamespace(stream=lambda *a, **kw: iter([
             {"model": {"messages": [AIMessage(content="Незавершённое рассуждение", response_metadata={"done_reason": "length"})]}}
