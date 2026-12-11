@@ -1,10 +1,11 @@
 [project]
 name = "react-agent-demo"
 version = "0.1.0"
-description = "Валютный агент на Qwen с FastAPI, A2UI и React"
+description = "Помощник по рецептам на Qwen с FastAPI, A2UI и React"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
+    "a2ui-agent-sdk>=0.13,<0.14",
     "fastapi>=0.166.0",
     "jsonschema>=4.26.0",
     "langchain>=1.0",

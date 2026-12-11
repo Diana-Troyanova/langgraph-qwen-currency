@@ -7,7 +7,7 @@ from agent import answer_events
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("question", nargs="?", default="Сколько рублей в 100 долларах?")
+    parser.add_argument("question", nargs="?", default="Есть яйца, помидоры и сыр. Что приготовить за 15 минут?")
     question = parser.parse_args().question.strip()
     if not question:
         parser.error("Вопрос не должен быть пустым.")

@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 from typing import Literal
 from agent import answer_events
 
-app = FastAPI(title="Курс · валютный помощник")
+app = FastAPI(title="Ложка · помощник по рецептам")
 lock = Lock()
 
 
@@ -32,7 +32,8 @@ def health():
 
 @app.get("/api/catalog")
 def catalog():
-    return json.loads(Path(__file__).with_name("catalog.json").read_text(encoding="utf-8"))
+    from recipes import catalog as recipes_catalog
+    return [{"id": r["id"], "name": r["name"]} for r in recipes_catalog().values()]
 
 
 @app.post("/api/chat")

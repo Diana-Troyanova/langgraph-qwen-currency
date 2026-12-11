@@ -3,13 +3,13 @@ import { createRoot } from "react-dom/client";
 import Markdown from "react-markdown";
 import {
   ArrowUp,
-  ArrowUpDown,
+  ChefHat,
   Plus,
   MessageSquare,
   ArrowUpRight,
-  ChartNoAxesCombined,
-  Coins,
-  Globe,
+  Clock3,
+  Carrot,
+  CookingPot,
   ChevronDown,
   LoaderCircle,
   Check,
@@ -20,21 +20,25 @@ import "./style.css";
 
 const suggestions = [
   {
-    icon: Coins,
-    title: "Пересчитать сумму",
-    text: "Сколько рублей в 100 долларах?",
+    icon: Carrot,
+    title: "Из того, что есть",
+    text: "Есть яйца, помидоры и сыр. Что приготовить за 15 минут?",
   },
   {
-    icon: ChartNoAxesCombined,
-    title: "Посмотреть динамику",
-    text: "Покажи курс доллара за неделю",
+    icon: Clock3,
+    title: "Быстрый ужин",
+    text: "Предложи ужин за 20 минут",
   },
-  { icon: Globe, title: "Узнать курс", text: "Какой официальный курс евро?" },
+  {
+    icon: CookingPot,
+    title: "Открыть рецепт",
+    text: "Покажи рецепт банановых оладий",
+  },
 ];
 const toolNames = {
-  get_rate: "Получить курс ЦБ",
-  get_rate_history: "Получить историю курса",
-  calculate_conversion: "Рассчитать сумму в рублях",
+  search_recipes: "Подобрать блюда",
+  get_recipe: "Открыть рецепт",
+  scale_recipe: "Пересчитать порции",
 };
 
 function App() {
@@ -142,9 +146,9 @@ function App() {
       <aside className="sidebar">
         <a href="/" className="brand">
           <span className="brand-symbol">
-            <ArrowUpDown size={20} />
+            <ChefHat size={20} />
           </span>
-          курс<span className="brand-dot">.</span>
+          ложка<span className="brand-dot">.</span>
         </a>
         <button className="new-chat" onClick={reset} disabled={busy}>
           <Plus size={17} />
@@ -153,12 +157,15 @@ function App() {
         <div className="side-label">РАБОЧЕЕ ПРОСТРАНСТВО</div>
         <div className="side-active">
           <MessageSquare size={16} />
-          Валютный помощник
+          Помощник по рецептам
         </div>
         <div className="side-note">
-          <div className="orbit">₽</div>
-          <h3>Данные, а не догадки.</h3>
-          <p>Официальные курсы Банка России. Расчёты с точностью до копейки.</p>
+          <div className="orbit">🥄</div>
+          <h3>Что есть в холодильнике?</h3>
+          <p>
+            Подберите блюдо, откройте шаги и пересчитайте продукты на нужные
+            порции.
+          </p>
         </div>
         <div className="model-info">
           <span className="model-dot" />
@@ -170,10 +177,10 @@ function App() {
       </aside>
       <main>
         <header>
-          <span>Валютный помощник</span>
+          <span>Помощник по рецептам</span>
           <div className="source-tag">
             <span />
-            Данные Банка России
+            12 домашних рецептов
             <ArrowUpRight size={13} />
           </div>
         </header>
@@ -184,16 +191,16 @@ function App() {
             <section className="welcome">
               <div className="eyebrow">
                 <span />
-                ЛИЧНЫЙ ПОМОЩНИК ПО ВАЛЮТАМ
+                ПРОСТЫЕ БЛЮДА ИЗ ВАШИХ ПРОДУКТОВ
               </div>
               <h1>
-                Разберёмся
-                <br />в цифрах<span> вместе.</span>
+                Что приготовим
+                <br />
+                <span>сегодня?</span>
               </h1>
               <p className="intro">
-                Узнайте курс, пересчитайте сумму или посмотрите,
-                <br className="desktop-break" /> как менялась валюта. Просто
-                задайте вопрос.
+                Расскажите, какие продукты есть дома. Подберём блюдо по времени
+                и подскажем, как его приготовить.
               </p>
               <div className="suggestions">
                 {suggestions.map(({ icon: Icon, title, text }) => (
@@ -209,7 +216,7 @@ function App() {
               </div>
               <div className="welcome-foot">
                 <Check size={14} />
-                Курс с датой публикации и ссылкой на источник
+                Покажем, чего не хватает, и подскажем шаги
               </div>
             </section>
           )}
@@ -219,9 +226,9 @@ function App() {
                 {m.role === "assistant" ? (
                   <>
                     <span className="mini-brand">
-                      <ArrowUpDown size={14} />
+                      <ChefHat size={14} />
                     </span>
-                    Курс
+                    Ложка
                   </>
                 ) : (
                   "Вы"
@@ -248,9 +255,17 @@ function App() {
                   )}
                   {m.answer?.format === "a2ui" ? (
                     <>
-                      <A2UI messages={m.answer.a2ui} />
+                      <div className="markdown">
+                        <Markdown>{m.answer.intro || ""}</Markdown>
+                      </div>
+                      <A2UI
+                        messages={m.answer.a2ui}
+                        onAction={(message) => {
+                          if (!busy) send(message);
+                        }}
+                      />
                       <details className="text-version">
-                        <summary>Текст и источник</summary>
+                        <summary>Текст рецепта</summary>
                         <Markdown>{m.answer.markdown}</Markdown>
                       </details>
                     </>
@@ -298,7 +313,7 @@ function App() {
           >
             <textarea
               aria-label="Вопрос агенту"
-              placeholder="Например: сколько рублей в 100 долларах?"
+              placeholder="Например: есть яйца и помидоры, что приготовить?"
               value={input}
               onChange={(e) => setInput(e.target.value)}
               maxLength={2000}
@@ -321,7 +336,7 @@ function App() {
                   value={format}
                   onChange={(e) => setFormat(e.target.value)}
                 >
-                  <option value="auto">Текст и визуализации</option>
+                  <option value="auto">Карточки и текст</option>
                   <option value="markdown">Только текст</option>
                 </select>
               </label>
@@ -345,7 +360,7 @@ function App() {
             </div>
           </form>
           <div className="disclaimer">
-            Официальный курс ЦБ может отличаться от курса обмена в банках.
+            Время примерное. Вода, соль и растительное масло считаются базовыми.
           </div>
         </div>
       </main>
