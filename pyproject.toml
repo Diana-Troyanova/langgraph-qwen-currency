@@ -1,12 +1,22 @@
 [project]
 name = "react-agent-demo"
 version = "0.1.0"
-description = "Минимальный ReAct-агент на LangGraph: два узла, инструмент, цикл"
+description = "Помощник по рецептам на Qwen с FastAPI, A2UI и React"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
+    "a2ui-agent-sdk>=0.13,<0.14",
+    "fastapi>=0.166.0",
+    "jsonschema>=4.26.0",
     "langchain>=1.0",
+    "langchain-ollama>=1.2.0",
     "langchain-openai>=1.8",
     "langgraph>=1.2",
     "python-dotenv>=1.0",
+    "uvicorn>=0.56.0",
 ]
+
+[[tool.uv.index]]
+name = "pypi-mirror"
+url = "https://pypi.tuna.tsinghua.edu.cn/simple"
+default = true
