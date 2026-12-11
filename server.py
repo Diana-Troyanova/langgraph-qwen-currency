@@ -52,7 +52,7 @@ def chat(request: ChatRequest):
         except Exception as exc:
             # Не передаём клиенту технические ответы провайдера и секреты.
             print(f"Agent error: {type(exc).__name__}", flush=True)
-            yield json.dumps({"event": "error", "data": "Не удалось получить ответ. Проверь, что Ollama запущена и модель qwen3:4b скачана, затем повтори запрос."}, ensure_ascii=False) + "\n"
+            yield json.dumps({"event": "error", "data": "Не удалось получить ответ. Проверь, что Ollama запущена и модель qwen3:4b-instruct скачана, затем повтори запрос."}, ensure_ascii=False) + "\n"
         finally:
             lock.release()
     return StreamingResponse(events(), media_type="application/x-ndjson", headers={"Cache-Control": "no-cache"})

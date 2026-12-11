@@ -5,7 +5,7 @@
 В PowerShell из папки проекта:
 
 ```powershell
-ollama pull qwen3:4b
+ollama pull qwen3:4b-instruct
 uv sync --frozen
 Copy-Item .env.example .env
 cd frontend

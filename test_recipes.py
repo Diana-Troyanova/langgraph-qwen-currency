@@ -8,9 +8,27 @@ from a2ui.utils import validate_payload
 from recipes import catalog, search_recipes, get_recipe, scale_recipe
 from presentation import BASIC_CATALOG, present
 from server import app, lock
+from agent import answer_events
+from langchain_core.messages import AIMessage
+from types import SimpleNamespace
 
 
 class RecipeTests(unittest.TestCase):
+    def test_incomplete_model_response_is_not_displayed(self):
+        graph = SimpleNamespace(stream=lambda *a, **kw: iter([
+            {"model": {"messages": [AIMessage(content="Незавершённое рассуждение", response_metadata={"done_reason": "length"})]}}
+        ]))
+        with patch("agent.build_graph", return_value=graph):
+            events = list(answer_events("Что приготовить?", []))
+        self.assertEqual(events[-1]["event"], "error")
+        self.assertNotIn("Незавершённое рассуждение", json.dumps(events, ensure_ascii=False))
+
+    def test_card_action_does_not_wait_for_model(self):
+        with patch("agent.build_graph", side_effect=AssertionError("LLM is not needed")):
+            events = list(answer_events("Покажи рецепт broccoli-omelet", []))
+        self.assertEqual(events[-1]["event"], "answer")
+        self.assertIn("Омлет с брокколи", events[-1]["data"]["markdown"])
+
     def test_catalog(self):
         self.assertEqual(len(catalog()),48)
 

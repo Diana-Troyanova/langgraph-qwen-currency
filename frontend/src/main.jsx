@@ -168,7 +168,10 @@ function App() {
     }
   }
   function reset() {
-    if (!busy) setMessages([]);
+    if (!busy) {
+      setMessages([]);
+      window.scrollTo({ top: 0, behavior: "instant" });
+    }
   }
   return (
     <div className="app-shell">

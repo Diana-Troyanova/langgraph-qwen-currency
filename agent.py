@@ -2,11 +2,14 @@
 
 import json
 import os
+import re
+from functools import lru_cache
 from pathlib import Path
 from dotenv import load_dotenv
 from langchain.agents import create_agent
 from langchain_core.messages import HumanMessage, AIMessage
 from langchain_openai import ChatOpenAI
+from langchain_ollama import ChatOllama
 from recipes import search_recipes, get_recipe, scale_recipe
 from presentation import present
 
@@ -25,28 +28,72 @@ SYSTEM = """Ты — помощник по домашним рецептам. О
 view: cards — подборка; recipe — полные шаги; text — короткий ответ без карточек.
 Не более 3 recipe_ids и 3 actions. В actions — готовые фразы от лица пользователя.
 При показе одного рецепта можно предложить пересчёт на 4 порции. Не пересчитывай сам.
-Если инструмент вернул ошибку, сообщи её. Служебный блок — только в конце. /no_think"""
+Если инструмент вернул ошибку, сообщи её. Служебный блок — только в конце."""
 
 
+@lru_cache(maxsize=1)
 def build_graph():
-    model = ChatOpenAI(
-        model=os.getenv("OPENAI_MODEL", "qwen3:4b"),
-        base_url=os.getenv("OPENAI_BASE_URL", "http://localhost:11434/v1"),
-        api_key=os.getenv("OPENAI_API_KEY", "ollama"),
-        temperature=0, timeout=180, max_retries=0, max_tokens=900,
-        reasoning_effort="none",
-    )
+    if os.getenv("LLM_PROVIDER", "ollama") == "ollama":
+        # Instruct — отдельная модель без неотключаемого режима Thinking.
+        model = ChatOllama(
+            model=os.getenv("OPENAI_MODEL", "qwen3:4b-instruct"),
+            base_url=os.getenv("OLLAMA_BASE_URL", "http://localhost:11434"),
+            temperature=0, num_predict=500, num_ctx=4096,
+            keep_alive="30m", client_kwargs={"timeout": 180},
+        )
+    else:
+        model = ChatOpenAI(
+            model=os.getenv("OPENAI_MODEL", "qwen3:4b-instruct"),
+            base_url=os.getenv("OPENAI_BASE_URL", "http://localhost:11434/v1"),
+            api_key=os.getenv("OPENAI_API_KEY", "ollama"),
+            temperature=0, timeout=180, max_retries=0, max_tokens=500,
+        )
     return create_agent(model=model, tools=TOOLS, system_prompt=SYSTEM)
 
 
+def compact_history(history):
+    """Ограничивает контекст, сохраняя самые свежие ходы разговора."""
+    kept, budget = [], 4000
+    for turn in reversed(history[-8:]):
+        content = turn["content"][:1200]
+        if len(content) > budget:
+            break
+        kept.append({**turn, "content": content})
+        budget -= len(content)
+    return list(reversed(kept))
+
+
+def direct_action(question):
+    """Готовые команды кнопок выполняются без запроса к LLM."""
+    match = re.fullmatch(r"Покажи рецепт ([a-z0-9-]+)", question.strip())
+    if match:
+        return get_recipe, {"recipe_id": match[1]}
+    match = re.fullmatch(r"Пересчитай рецепт ([a-z0-9-]+) на (\d{1,2}) порции", question.strip())
+    if match:
+        return scale_recipe, {"recipe_id": match[1], "servings": int(match[2])}
+    return None
+
+
 def answer_events(question, history, output_format="auto"):
-    messages = [HumanMessage(m["content"]) if m["role"] == "user" else AIMessage(m["content"]) for m in history[-8:]]
+    action = direct_action(question)
+    if action:
+        tool, args = action
+        trace = [{"tool": tool.name, "args": args}]
+        yield {"event": "tool", "data": trace[0]}
+        data = tool.invoke(args)
+        text = '<ui-plan>' + json.dumps({"view": "recipe", "recipe_ids": [args["recipe_id"]]}) + '</ui-plan>'
+        yield {"event": "answer", "data": {**present([{"tool": tool.name, "data": data}], text, output_format), "trace": trace}}
+        return
+    messages = [HumanMessage(m["content"]) if m["role"] == "user" else AIMessage(m["content"]) for m in compact_history(history)]
     messages.append(HumanMessage(question))
     results, trace, text = [], [], ""
     for update in build_graph().stream({"messages": messages}, config={"recursion_limit": 12}, stream_mode="updates"):
         for node in update.values():
             for message in node.get("messages", []):
                 if message.type == "ai":
+                    if message.response_metadata.get("done_reason") == "length":
+                        yield {"event": "error", "data": "Модель не завершила ответ. Уточни продукты и время или попробуй более короткий вопрос."}
+                        return
                     if message.content:
                         text = message.content if isinstance(message.content, str) else "".join(b.get("text", "") for b in message.content if isinstance(b, dict))
                     for call in message.tool_calls:
