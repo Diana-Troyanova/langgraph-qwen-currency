@@ -8,7 +8,7 @@ from fastapi.responses import StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from typing import Literal
-from agent import answer_events
+from agent import answer_events, direct_action
 
 app = FastAPI(title="Healthy Plate · помощник по рецептам")
 lock = Lock()
@@ -41,7 +41,9 @@ def catalog():
 def chat(request: ChatRequest):
     if not request.message.strip():
         raise HTTPException(422, "Напиши вопрос.")
-    if not lock.acquire(blocking=False):
+    # Готовые действия не обращаются к модели и не должны ждать её ответа.
+    needs_model = direct_action(request.message) is None
+    if needs_model and not lock.acquire(blocking=False):
         raise HTTPException(429, "Предыдущий запрос ещё обрабатывается. Подожди немного.")
 
     def events():
@@ -54,7 +56,8 @@ def chat(request: ChatRequest):
             print(f"Agent error: {type(exc).__name__}", flush=True)
             yield json.dumps({"event": "error", "data": "Не удалось получить ответ. Проверь, что Ollama запущена и модель qwen3:4b-instruct скачана, затем повтори запрос."}, ensure_ascii=False) + "\n"
         finally:
-            lock.release()
+            if needs_model:
+                lock.release()
     return StreamingResponse(events(), media_type="application/x-ndjson", headers={"Cache-Control": "no-cache"})
 
 

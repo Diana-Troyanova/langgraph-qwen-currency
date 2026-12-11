@@ -15,6 +15,19 @@ from types import SimpleNamespace
 
 
 class RecipeTests(unittest.TestCase):
+    def test_quick_dinner_works_while_model_is_busy(self):
+        with TestClient(app) as client:
+            lock.acquire()
+            try:
+                response = client.post('/api/chat', json={'message': 'Предложи ужин за 20 минут'})
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(json.loads(response.text.splitlines()[-1])['event'], 'answer')
+                self.assertTrue(lock.locked())
+                busy = client.post('/api/chat', json={'message': 'Подскажи что-нибудь вкусное'})
+                self.assertEqual(busy.status_code, 429)
+            finally:
+                lock.release()
+
     def test_quick_dinner_does_not_invent_food_constraints(self):
         with patch("agent.build_graph", side_effect=AssertionError("LLM is not needed")):
             events = list(answer_events("Предложи ужин за 20 минут", []))
