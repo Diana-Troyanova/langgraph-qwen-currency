@@ -13,6 +13,9 @@ ALIASES = {
     "банан": "бананы", "яблоко": "яблоки", "яблок": "яблоки", "картошка": "картофель",
     "репчатый лук": "лук", "овсянка": "овсяные хлопья", "грибы": "шампиньоны",
     "зеленый горошек": "горошек", "масло": "растительное масло",
+    "кабачки": "кабачок", "чечевица": "красная чечевица",
+    "нут": "консервированный нут", "фасоль": "консервированная фасоль",
+    "свекла вареная": "вареная свекла", "вареная свёкла": "вареная свекла",
 }
 PANTRY = {"вода", "соль", "растительное масло"}
 
@@ -36,7 +39,7 @@ def catalog():
 
 
 @tool
-def search_recipes(ingredients: list[str] | None = None, max_minutes: int = 60, exclude: list[str] | None = None) -> list[dict]:
+def search_recipes(ingredients: list[str] | None = None, max_minutes: int = 60, exclude: list[str] | None = None, query: str | None = None) -> list[dict]:
     """Ищет до трёх рецептов по имеющимся продуктам, времени и исключениям.
     Вода, соль и растительное масло считаются базовыми. Список missing честно
     показывает, что нужно докупить; пустой список — все продукты есть.
@@ -45,6 +48,7 @@ def search_recipes(ingredients: list[str] | None = None, max_minutes: int = 60, 
         ingredients: Продукты пользователя, например ["яйца", "помидоры", "сыр"].
         max_minutes: Максимальное время приготовления в минутах, от 1 до 180.
         exclude: Продукты, которые нельзя включать в рецепт.
+        query: Часть названия блюда, например "оладьи" или "суп".
     """
     if not 1 <= max_minutes <= 180:
         return [{"error": "Время должно быть от 1 до 180 минут."}]
@@ -52,6 +56,8 @@ def search_recipes(ingredients: list[str] | None = None, max_minutes: int = 60, 
     excluded = {normalize(v) for v in exclude or []}
     found = []
     for r in catalog().values():
+        if query and normalize(query) not in normalize(r["name"]):
+            continue
         names = {normalize(v[0]) for v in r["ingredients"]}
         if r["minutes"] > max_minutes or names & excluded:
             continue
@@ -68,9 +74,9 @@ def get_recipe(recipe_id: str) -> dict:
     """Открывает ингредиенты и шаги рецепта из каталога.
 
     Args:
-        recipe_id: Точный id из результата поиска, например tomato-omelet.
+        recipe_id: Id из поиска, например tomato-omelet, или полное название блюда.
     """
-    recipe = catalog().get(recipe_id)
+    recipe = catalog().get(recipe_id) or next((r for r in catalog().values() if normalize(r["name"]) == normalize(recipe_id)), None)
     return recipe or {"error": "Такого рецепта в каталоге нет. Сначала найдите рецепт."}
 
 

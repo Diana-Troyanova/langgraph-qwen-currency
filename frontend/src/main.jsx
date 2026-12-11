@@ -14,6 +14,9 @@ import {
   LoaderCircle,
   Check,
   TriangleAlert,
+  Leaf,
+  Sparkles,
+  ArrowRight,
 } from "lucide-react";
 import A2UI from "./A2UI";
 import "./style.css";
@@ -46,9 +49,31 @@ function App() {
     [input, setInput] = useState(""),
     [busy, setBusy] = useState(false),
     [status, setStatus] = useState(""),
-    [format, setFormat] = useState("auto");
+    [format, setFormat] = useState("auto"),
+    [recipeCount, setRecipeCount] = useState(null);
   const bottom = useRef(null),
-    controller = useRef(null);
+    controller = useRef(null),
+    composerInput = useRef(null);
+  useEffect(() => {
+    const abort = new AbortController();
+    fetch("/api/catalog", { signal: abort.signal })
+      .then((r) => {
+        if (!r.ok) throw new Error();
+        return r.json();
+      })
+      .then((data) =>
+        setRecipeCount(Array.isArray(data) ? data.length : data.count),
+      )
+      .catch(() => {});
+    return () => abort.abort();
+  }, []);
+  function focusComposer() {
+    composerInput.current?.scrollIntoView({
+      behavior: "smooth",
+      block: "center",
+    });
+    composerInput.current?.focus({ preventScroll: true });
+  }
   useEffect(() => {
     if (messages.length) bottom.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, status]);
@@ -130,7 +155,11 @@ function App() {
     } catch (error) {
       update(id, {
         error:
-          error.name === "AbortError" ? "Запрос остановлен." : error.message,
+          error.name === "AbortError"
+            ? "Запрос остановлен."
+            : error instanceof TypeError
+              ? "Нет соединения с сервером. Проверь, что приложение запущено, и попробуй ещё раз."
+              : error.message,
       });
     } finally {
       setBusy(false);
@@ -146,42 +175,65 @@ function App() {
       <aside className="sidebar">
         <a href="/" className="brand">
           <span className="brand-symbol">
-            <ChefHat size={20} />
+            <Leaf size={23} />
           </span>
-          ложка<span className="brand-dot">.</span>
+          <span>
+            Healthy
+            <span className="brand-second">
+              Plate<span className="brand-dot">.</span>
+            </span>
+          </span>
         </a>
         <button className="new-chat" onClick={reset} disabled={busy}>
           <Plus size={17} />
-          Новый разговор
+          Новый подбор
         </button>
-        <div className="side-label">РАБОЧЕЕ ПРОСТРАНСТВО</div>
-        <div className="side-active">
-          <MessageSquare size={16} />
-          Помощник по рецептам
-        </div>
+        <div className="side-label">ВАША КУХНЯ</div>
+        <button
+          className={`side-nav ${!messages.length ? "active" : ""}`}
+          onClick={reset}
+          disabled={busy}
+        >
+          <CookingPot size={19} /> Главная
+        </button>
+        <button
+          className={`side-nav ${messages.length ? "active" : ""}`}
+          onClick={focusComposer}
+        >
+          <MessageSquare size={19} /> Подобрать рецепт
+        </button>
         <div className="side-note">
-          <div className="orbit">🥄</div>
-          <h3>Что есть в холодильнике?</h3>
+          <div className="orbit">
+            <Leaf size={25} />
+          </div>
+          <h3>Хорошая еда начинается с простого.</h3>
           <p>
-            Подберите блюдо, откройте шаги и пересчитайте продукты на нужные
-            порции.
+            Больше овощей, знакомые продукты и немного вдохновения на каждый
+            день.
           </p>
         </div>
         <div className="model-info">
           <span className="model-dot" />
           <div>
-            <strong>Qwen3 · 4B</strong>
-            <small>На вашем компьютере</small>
+            <strong>Ваш помощник на кухне</strong>
+            <small>Рецепты под ваши продукты</small>
           </div>
         </div>
       </aside>
       <main>
         <header>
-          <span>Помощник по рецептам</span>
+          <a href="/" className="mobile-brand">
+            <Leaf size={20} /> Healthy Plate
+          </a>
+          <span className="header-greeting">
+            Ешьте с удовольствием<span>Готовьте по-своему</span>
+          </span>
           <div className="source-tag">
             <span />
-            12 домашних рецептов
-            <ArrowUpRight size={13} />
+            {recipeCount
+              ? `${recipeCount} рецептов в каталоге`
+              : "Домашние рецепты"}
+            <Leaf size={13} />
           </div>
         </header>
         <div
@@ -189,22 +241,63 @@ function App() {
         >
           {!messages.length && (
             <section className="welcome">
-              <div className="eyebrow">
-                <span />
-                ПРОСТЫЕ БЛЮДА ИЗ ВАШИХ ПРОДУКТОВ
+              <div className="hero">
+                <div className="hero-copy">
+                  <div className="eyebrow">
+                    <Leaf size={14} /> ПРОСТО. ВКУСНО. С ЗАБОТОЙ О СЕБЕ.
+                  </div>
+                  <h1>
+                    Хорошая еда.
+                    <br />
+                    <em>Хороший день.</em>
+                  </h1>
+                  <p className="intro">
+                    Ваши продукты — начало чего-то вкусного. Подберём рецепт,
+                    расскажем шаги и пересчитаем порции.
+                  </p>
+                  <button className="primary-button" onClick={focusComposer}>
+                    Что приготовим? <ArrowRight size={17} />
+                  </button>
+                  <div className="hero-foot">
+                    <span className="tiny-leaf">
+                      <Leaf size={13} />
+                    </span>{" "}
+                    Больше вкуса в простых вещах
+                  </div>
+                </div>
+                <div className="hero-visual">
+                  <img
+                    src="/images/vegetable-bowl.jpg"
+                    alt="Разноцветные овощи и зелень в тарелке"
+                    fetchPriority="high"
+                  />
+                  <div className="photo-note">
+                    <span>
+                      <Leaf size={19} />
+                    </span>
+                    <div>
+                      <strong>Свежий взгляд на привычное</strong>
+                      <small>Овощи, крупы и ваши любимые продукты</small>
+                    </div>
+                  </div>
+                </div>
               </div>
-              <h1>
-                Что приготовим
-                <br />
-                <span>сегодня?</span>
-              </h1>
-              <p className="intro">
-                Расскажите, какие продукты есть дома. Подберём блюдо по времени
-                и подскажем, как его приготовить.
-              </p>
+              <div className="section-heading">
+                <div>
+                  <span className="eyebrow">
+                    МАЛЕНЬКИЕ ШАГИ К ХОРОШЕМУ ПИТАНИЮ
+                  </span>
+                  <h2>Начнём с ваших желаний</h2>
+                </div>
+                <Sparkles size={23} />
+              </div>
               <div className="suggestions">
                 {suggestions.map(({ icon: Icon, title, text }) => (
-                  <button key={title} onClick={() => send(text)}>
+                  <button
+                    key={title}
+                    onClick={() => send(text)}
+                    disabled={busy}
+                  >
                     <span className="suggestion-icon">
                       <Icon size={20} />
                     </span>
@@ -216,7 +309,7 @@ function App() {
               </div>
               <div className="welcome-foot">
                 <Check size={14} />
-                Покажем, чего не хватает, и подскажем шаги
+                Знакомые ингредиенты · Понятные шаги · Порции под вас
               </div>
             </section>
           )}
@@ -228,7 +321,7 @@ function App() {
                     <span className="mini-brand">
                       <ChefHat size={14} />
                     </span>
-                    Ложка
+                    Healthy Plate
                   </>
                 ) : (
                   "Вы"
@@ -312,6 +405,7 @@ function App() {
             }}
           >
             <textarea
+              ref={composerInput}
               aria-label="Вопрос агенту"
               placeholder="Например: есть яйца и помидоры, что приготовить?"
               value={input}

@@ -12,7 +12,7 @@ from server import app, lock
 
 class RecipeTests(unittest.TestCase):
     def test_catalog(self):
-        self.assertEqual(len(catalog()),12)
+        self.assertEqual(len(catalog()),48)
 
     def test_search_matching_and_aliases(self):
         found=search_recipes.invoke({"ingredients":["яйцо","помидор","сыр"],"max_minutes":15})
@@ -25,7 +25,7 @@ class RecipeTests(unittest.TestCase):
         self.assertTrue(all(r["minutes"]<=15 for r in found))
 
     def test_missing_is_explicit(self):
-        found=search_recipes.invoke({"ingredients":["яйца"],"max_minutes":15})
+        found=search_recipes.invoke({"ingredients":["яйца"],"max_minutes":15,"query":"омлет с помидорами"})
         self.assertIn("сыр",found[0]["missing"])
 
     def test_no_match(self):

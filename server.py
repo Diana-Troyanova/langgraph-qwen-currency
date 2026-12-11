@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 from typing import Literal
 from agent import answer_events
 
-app = FastAPI(title="Ложка · помощник по рецептам")
+app = FastAPI(title="Healthy Plate · помощник по рецептам")
 lock = Lock()
 
 
@@ -33,7 +33,8 @@ def health():
 @app.get("/api/catalog")
 def catalog():
     from recipes import catalog as recipes_catalog
-    return [{"id": r["id"], "name": r["name"]} for r in recipes_catalog().values()]
+    recipes = recipes_catalog()
+    return {"count": len(recipes), "recipes": [{"id": r["id"], "name": r["name"]} for r in recipes.values()]}
 
 
 @app.post("/api/chat")
